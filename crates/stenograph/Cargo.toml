@@ -2,9 +2,8 @@
 name = "stenograph"
 version.workspace = true
 edition.workspace = true
-readme.workspace = true
 repository.workspace = true
-
+readme = "README.md"
 exclude = ["tests/*", "benches/*", "playground/*", "examples/*"]
 
 [dependencies]
