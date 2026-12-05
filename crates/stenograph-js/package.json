@@ -1,0 +1,52 @@
+{
+	"name": "@synergy-js/stenograph",
+	"version": "0.1.0",
+	"license": "MIT",
+	"devEngines": {
+		"packageManager": {
+			"name": "pnpm",
+			"version": "^12.23.0"
+		}
+	},
+	"type": "module",
+	"files": [
+		"index.d.ts",
+		"index.js",
+		"README.md"
+	],
+	"napi": {
+		"binaryName": "stenograph",
+		"targets": [
+			"aarch64-apple-darwin",
+			"x86_64-apple-darwin",
+			"x86_64-pc-windows-msvc",
+			"x86_64-unknown-linux-gnu"
+		]
+	},
+	"scripts": {
+		"artifacts": "napi artifacts",
+		"build:prod": "RUSTFLAGS=\"-C target-cpu=native\" napi build --platform --release",
+		"build:debug": "napi build --platform",
+		"build:ts": "rslib",
+		"bench:ts": "bun benches/vs-pino.js",
+		"playground": "bun playground/index.ts",
+		"prepublishOnly": "napi prepublish -t npm",
+		"preversion": "napi build --platform && git add .",
+		"version": "napi version"
+	},
+	"devDependencies": {
+		"@emnapi/core": "catalog:",
+		"@emnapi/runtime": "catalog:",
+		"@napi-rs/cli": "catalog:",
+		"@napi-rs/wasm-runtime": "catalog:",
+		"@oxc-node/core": "catalog:",
+		"@tybys/wasm-util": "catalog:",
+		"@types/node": "catalog:",
+		"@types/bun": "catalog:",
+		"emnapi": "catalog:",
+		"typescript": "catalog:",
+		"pino": "^10.4.0",
+		"@rslib/core": "^1.1.1",
+		"tinybench": "^6.2.5"
+	}
+}

@@ -1,0 +1,140 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run full build & package verification without publishing'
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: write
+  id-token: write # Required for npm Trusted Publishing (OIDC) & provenance
+
+env:
+  IS_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+
+jobs:
+  publish-crates:
+    name: ${{ env.IS_DRY_RUN == 'true' && 'Verify Rust Crate (Dry Run)' || 'Publish Rust Crate to crates.io' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Dry-run cargo publish
+        if: env.IS_DRY_RUN == 'true'
+        run: cargo publish -p stenograph --dry-run --locked
+
+      - name: Publish stenograph to crates.io
+        if: env.IS_DRY_RUN != 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish -p stenograph --locked
+
+  build-napi:
+    name: Build NAPI (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-13
+            target: x86_64-apple-darwin
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            use-zig: true
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-zigbuild (Linux ARM64)
+        if: matrix.use-zig
+        run: |
+          pipx install cargo-zigbuild
+          cargo install cargo-zigbuild
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build native addon
+        run: |
+          pnpm --filter @oxidized-js/stenograph exec napi build --platform --release --target ${{ matrix.target }} ${{ matrix.use-zig && '--zig' || '' }}
+
+      - name: Upload .node artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bindings-${{ matrix.target }}
+          path: crates/stenograph-js/*.node
+          if-no-files-found: error
+
+  publish-npm:
+    name: ${{ env.IS_DRY_RUN == 'true' && 'Verify npm Packages (Dry Run)' || 'Publish to npm (Trusted Publisher)' }}
+    needs: [build-napi]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: 'pnpm'
+
+      - name: Install dependencies & build TS wrapper
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @oxidized-js/stenograph build
+
+      - name: Download all platform .node binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Move binaries into npm platform packages
+        run: |
+          mkdir -p crates/stenograph-js/artifacts
+          find artifacts -name "*.node" -exec mv {} crates/stenograph-js/artifacts/ \;
+          pnpm --filter @oxidized-js/stenograph exec napi artifacts --dir ./artifacts
+
+      - name: Stage npm packages (napi prepublish --dry-run)
+        if: env.IS_DRY_RUN == 'true'
+        run: |
+          pnpm --filter @oxidized-js/stenograph exec napi prepublish -t npm --skip-gh-release --dry-run
+          pnpm -r --filter "./crates/stenograph-js/npm/*" pack
+          pnpm --filter @oxidized-js/stenograph pack
+
+      - name: Publish platform packages & main package via OIDC
+        if: env.IS_DRY_RUN != 'true'
+        run: |
+          pnpm --filter @oxidized-js/stenograph exec napi prepublish -t npm --skip-gh-release
+          pnpm -r --filter "./crates/stenograph-js/npm/*" publish --access public --provenance --no-git-checks
+          pnpm --filter @oxidized-js/stenograph publish --access public --provenance --no-git-checks

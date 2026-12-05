@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/stenograph", "crates/stenograph-js"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+repository = "https://github.com/oxidized-js/stenograph.git"
+readme = "README.md"
+
+[workspace.dependencies]
+napi = {
+	version = "3.16.3",
+	features = ["napi10", "serde-json", "anyhow", "chrono_date", "serde"]
+}
+serde = {
+	version = "1.0.229",
+	features = ["default", "derive"]
+}
+napi-derive = "3.6.5"
+bumpalo = "3.20.4"
+mimalloc = "0.1.52"
+coarsetime = "0.1.38"
+serde_json = "1.0.154"
+itoa = "1.0.19"
+bytes = "1.12.2"
+crossbeam-channel = "0.5.17"
+
+[profile.dev]
+opt-level = 1
+lto = "thin"
+
+[profile.release]
+lto = "fat"
+strip = "symbols"
+codegen-units = 1
+opt-level = 3

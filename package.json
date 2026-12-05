@@ -1,0 +1,20 @@
+{
+	"name": "stenograph",
+	"license": "MIT",
+	"scripts": {
+		"artifacts": "napi artifacts",
+		"bench-ts": "pnpm --filter @synergy-js/stenograph bench:ts",
+		"build-ts": "pnpm --filter @synergy-js/stenograph build:ts",
+		"build-prod": "pnpm --filter @synergy-js/stenograph build:prod",
+		"build-debug": "pnpm --filter @synergy-js/stenograph build:debug",
+		"run-playground": "pnpm --filter @synergy-js/stenograph playground",
+		"prepublishOnly": "napi prepublish -t npm",
+		"preversion": "napi build --platform && git add .",
+		"version": "napi version"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"@types/bun": "catalog:",
+		"typescript": "catalog:"
+	}
+}

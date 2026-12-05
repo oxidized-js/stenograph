@@ -1,0 +1,12 @@
+{
+	"extends": "././tests/tsconfig",
+	"compilerOptions": {
+		"rootDir": "ts",
+		"types": ["node", "bun"],
+		"isolatedDeclarations": true
+	},
+	"exclude": [
+		"node_modules",
+		"tests"
+	]
+}

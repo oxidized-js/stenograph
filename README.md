@@ -1,87 +1,93 @@
-# `@napi-rs/package-template`
+# Stenograph Monorepo
 
-![https://github.com/napi-rs/package-template/actions](https://github.com/napi-rs/package-template/workflows/CI/badge.svg)
+High-throughput, zero-copy, multi-transport structured logger written in Rust with native Node.js / Bun bindings via [NAPI-RS](https://napi.rs).
 
-> Template project for writing node packages with napi-rs.
+## Repository Structure
 
-# Usage
-
-1. Click **Use this template**.
-2. **Clone** your project.
-3. Run `yarn install` to install dependencies.
-4. Run `yarn napi rename -n [@your-scope/package-name] -b [binary-name]` command under the project folder to rename your package.
-
-## Install this test package
-
-```bash
-yarn add @napi-rs/package-template
+```text
+stenograph/
+├── Cargo.toml                  # Rust workspace root
+├── pnpm-workspace.yaml         # pnpm workspace configuration
+├── crates/
+│   ├── stenograph/             # Core pure-Rust logging engine (published to crates.io)
+│   └── stenograph-js/          # NAPI-RS native binding & TypeScript wrapper (published to npm)
+├── benches/                    # Tinybench performance suite (vs. Pino)
+└── .github/workflows/          # Cross-platform build & trusted publishing CI
 ```
 
-## Ability
+## Benchmarks
 
-### Build
+Measured with [`tinybench`](https://github.com) against [`pino`](https://github.com) (`base: null`, async destination to `/dev/null`, flushed via `afterAll`):
 
-After `yarn build/npm run build` command, you can see `package-template.[darwin|win32|linux].node` file in project root. This is the native addon built from [lib.rs](./src/lib.rs).
+| Benchmark | Pino (avg ops/s) | Stenograph (avg ops/s) | Median Latency | Speedup |
+| :--- | ---: | ---: | ---: | ---: |
+| **Flat message** | 1,338,970 | **3,513,537** | **291 ns** vs 875 ns | **2.62x** |
+| **Object metadata** | 1,021,351 | **1,400,822** | **708 ns** vs 1,083 ns | **1.37x** |
+| **Child logger + meta** | 1,088,141 | **1,649,606** | **584 ns** vs 1,000 ns | **1.52x** |
 
-### Test
+- **Deterministic tail latency:** Holds `±0.08%` variance across 6.5M samples with zero V8 garbage-collection pauses.
 
-With [ava](https://github.com/avajs/ava), run `yarn test/npm run test` to testing native addon. You can also switch to another testing framework if you want.
+---
 
-### CI
+## Prerequisites
 
-With GitHub Actions, each commit and pull request will be built and tested automatically in [`node@20`, `@node22`] x [`macOS`, `Linux`, `Windows`] matrix. You will never be afraid of the native addon broken in these platforms.
+- **Rust** (stable toolchain via `rustup`)
+- **Node.js** `>= 20` (or **Bun**)
+- **pnpm** `>= 9`
 
-### Release
+---
 
-Release native package is very difficult in old days. Native packages may ask developers who use it to install `build toolchain` like `gcc/llvm`, `node-gyp` or something more.
+## Local Development
 
-With `GitHub actions`, we can easily prebuild a `binary` for major platforms. And with `N-API`, we should never be afraid of **ABI Compatible**.
-
-The other problem is how to deliver prebuild `binary` to users. Downloading it in `postinstall` script is a common way that most packages do it right now. The problem with this solution is it introduced many other packages to download binary that has not been used by `runtime codes`. The other problem is some users may not easily download the binary from `GitHub/CDN` if they are behind a private network (But in most cases, they have a private NPM mirror).
-
-In this package, we choose a better way to solve this problem. We release different `npm packages` for different platforms. And add it to `optionalDependencies` before releasing the `Major` package to npm.
-
-`NPM` will choose which native package should download from `registry` automatically. You can see [npm](./npm) dir for details. And you can also run `yarn add @napi-rs/package-template` to see how it works.
-
-## Develop requirements
-
-- Install the latest `Rust`
-- Install `Node.js@10+` which fully supported `Node-API`
-- Install `yarn@1.x`
-
-## Test in local
-
-- yarn
-- yarn build
-- yarn test
-
-And you will see:
-
+### 1. Install Dependencies
 ```bash
-$ ava --verbose
-
-  ✔ sync function from native code
-  ✔ sleep function from native code (201ms)
-  ─
-
-  2 tests passed
-✨  Done in 1.12s.
+pnpm install
 ```
 
-## Release package
-
-Ensure you have set your **NPM_TOKEN** in the `GitHub` project setting.
-
-In `Settings -> Secrets`, add **NPM_TOKEN** into it.
-
-When you want to release the package:
-
+### 2. Build Rust Core & Native Addon
 ```bash
-npm version [<newversion> | major | minor | patch | premajor | preminor | prepatch | prerelease [--preid=<prerelease-id>] | from-git]
+# Build pure Rust core crate
+cargo build --release -p stenograph
 
-git push
+# Build native Node.js addon + TypeScript wrapper with native CPU SIMD optimizations
+RUSTFLAGS="-C target-cpu=native" pnpm --filter @oxidized-js/stenograph build
 ```
 
-GitHub actions will do the rest job for you.
+### 3. Run Benchmarks
+```bash
+node benches/vs-pino.js
+# or
+bun benches/vs-pino.js
+```
 
-> WARN: Don't run `npm publish` manually.
+### 4. Run Rust Tests
+```bash
+cargo test --workspace
+```
+
+---
+
+## Packages
+
+| Package | Registry | Directory | Description |
+| :--- | :--- | :--- | :--- |
+| [`stenograph`](./crates/stenograph) | [crates.io](https://crates.io) | `crates/stenograph` | Pure Rust zero-copy logging engine & transports |
+| `@oxidized-js/stenograph` | npm | `crates/stenograph-js` | NAPI-RS native addon & TypeScript wrapper |
+
+---
+
+## Releasing
+
+Releases are automated via `.github/workflows/release.yml`:
+
+- **Dry Run (Manual):** Trigger **Actions -> Release -> Run workflow** with `dry_run: true` to cross-compile all 5 OS/architecture `.node` binaries and verify `.crate` + `.tgz` packaging without publishing.
+- **Live Publish:** Push a version tag (`v*`) after bumping versions in `crates/stenograph/Cargo.toml` and `crates/stenograph-js/package.json`:
+  ```bash
+  git tag v0.1.0
+  git push origin v0.1.0
+  ```
+  CI compiles binaries for macOS (`arm64`, `x64`), Linux (`x64`, `arm64`), and Windows (`x64`), publishes `stenograph` to **crates.io**, and publishes `@oxidized-js/stenograph` to **npm** via OIDC Trusted Publishing.
+
+## License
+
+MIT
