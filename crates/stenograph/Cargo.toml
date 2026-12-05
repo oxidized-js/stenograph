@@ -1,0 +1,20 @@
+[package]
+name = "stenograph"
+version.workspace = true
+edition.workspace = true
+readme.workspace = true
+repository.workspace = true
+
+exclude = ["tests/*", "benches/*", "playground/*", "examples/*"]
+
+[dependencies]
+serde = {
+	workspace = true,
+	features = ["default", "derive"]
+}
+coarsetime.workspace = true
+serde_json.workspace = true
+bytes.workspace = true
+crossbeam-channel.workspace = true
+itoa.workspace = true
+
