@@ -2,6 +2,7 @@
 	"name": "@synergy-js/stenograph",
 	"version": "0.1.0",
 	"license": "MIT",
+	"description": "High-throughput, zero-copy, multi-transport structured logger written in Rust with native Node.js / Bun bindings via NAPI-RS.",
 	"devEngines": {
 		"packageManager": {
 			"name": "pnpm",

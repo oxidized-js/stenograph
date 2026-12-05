@@ -1,6 +1,7 @@
 {
 	"name": "stenograph",
 	"license": "MIT",
+	"description": "High-throughput, zero-copy, multi-transport structured logger written in Rust",
 	"scripts": {
 		"artifacts": "napi artifacts",
 		"bench-ts": "pnpm --filter @synergy-js/stenograph bench:ts",
