@@ -6,6 +6,7 @@ members = ["crates/stenograph", "crates/stenograph-js"]
 version = "0.1.0"
 edition = "2024"
 repository = "https://github.com/oxidized-js/stenograph.git"
+license = "MIT"
 
 [workspace.dependencies]
 napi = {

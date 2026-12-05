@@ -3,6 +3,8 @@ name = "stenograph"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
+license.workspace = true
+description = "High-throughput, zero-copy, multi-transport structured logger written"
 readme = "README.md"
 exclude = ["tests/*", "benches/*", "playground/*", "examples/*"]
 
